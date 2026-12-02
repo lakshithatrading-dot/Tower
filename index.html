@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TOWER SITE 001 - Live Telemetry</title>
+  <title>TOWER SITE 001 - Live Telemetry & Logs</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -13,7 +13,7 @@
       padding: 24px;
     }
     .container {
-      max-width: 720px;
+      max-width: 820px;
       margin: 0 auto;
     }
     .header {
@@ -50,17 +50,40 @@
       font-size: 24px;
       font-weight: bold;
     }
-    .alert {
-      color: #f87171;
-    }
-    .ok {
-      color: #4ade80;
-    }
+    .alert { color: #f87171; }
+    .ok { color: #4ade80; }
     .footer {
-      margin-top: 18px;
+      margin-top: 14px;
+      margin-bottom: 28px;
       font-size: 13px;
       color: #94a3b8;
     }
+    h3 {
+      margin-bottom: 12px;
+      color: #e2e8f0;
+    }
+    .table-wrap {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid #334155;
+    }
+    th {
+      background: #0f172a;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    tr:last-child td { border-bottom: none; }
   </style>
 </head>
 <body>
@@ -86,12 +109,32 @@
     </div>
 
     <div class="footer">
-      Last updated (local): <span id="last-seen">--</span> | Uptime ms: <span id="uptime-ms">--</span>
+      Last checked: <span id="last-seen">--</span> | Uptime ms: <span id="uptime-ms">--</span>
+    </div>
+
+    <h3>Recent History Logs (Last 20)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date & Time</th>
+            <th>AC Power</th>
+            <th>Door</th>
+            <th>Intrusion</th>
+            <th>Uptime (ms)</th>
+          </tr>
+        </thead>
+        <tbody id="logs-body">
+          <tr><td colspan="5">Loading logs...</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
   <script>
-    const DB_URL = "https://towerdata-adf68-default-rtdb.firebaseio.com/tower001.json";
+    const BASE_URL   = "https://towerdata-adf68-default-rtdb.firebaseio.com/tower001";
+    const LATEST_URL = BASE_URL + "/latest.json";
+    const LOGS_URL   = BASE_URL + '/logs.json?orderBy="$key"&limitToLast=20';
 
     function applyStatusStyle(el, val, goodValues) {
       el.textContent = val || "--";
@@ -100,22 +143,52 @@
       el.classList.add(goodValues.includes(val.toUpperCase()) ? "ok" : "alert");
     }
 
+    function statusSpan(val, goodValues) {
+      if (!val) return "--";
+      const cls = goodValues.includes(val.toUpperCase()) ? "ok" : "alert";
+      return `<span class="${cls}"><b>${val}</b></span>`;
+    }
+
     async function refreshDashboard() {
       const badge = document.getElementById("conn-status");
       try {
-        const res = await fetch(DB_URL + "?t=" + Date.now(), { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        if (!data) return;
+        const [latestRes, logsRes] = await Promise.all([
+          fetch(LATEST_URL + "?t=" + Date.now(), { cache: "no-store" }),
+          fetch(LOGS_URL + "&t=" + Date.now(), { cache: "no-store" })
+        ]);
 
-        document.getElementById("site-name").textContent = data.site || "TOWER SITE 001";
-        applyStatusStyle(document.getElementById("ac-val"), data.ac, ["ON"]);
-        applyStatusStyle(document.getElementById("door-val"), data.door, ["CLOSED"]);
-        applyStatusStyle(document.getElementById("intr-val"), data.intrusion, ["NORMAL"]);
+        if (!latestRes.ok) throw new Error("HTTP " + latestRes.status);
 
-        document.getElementById("uptime-ms").textContent = data.updated_ms ?? "--";
+        const latest = await latestRes.json();
+        if (latest) {
+          document.getElementById("site-name").textContent = latest.site || "TOWER SITE 001";
+          applyStatusStyle(document.getElementById("ac-val"), latest.ac, ["ON"]);
+          applyStatusStyle(document.getElementById("door-val"), latest.door, ["CLOSED"]);
+          applyStatusStyle(document.getElementById("intr-val"), latest.intrusion, ["NORMAL"]);
+          document.getElementById("uptime-ms").textContent = latest.updated_ms ?? "--";
+        }
+
+        const logsObj = await logsRes.json();
+        const tbody = document.getElementById("logs-body");
+        if (logsObj) {
+          const rows = Object.values(logsObj).reverse();
+          tbody.innerHTML = rows.map(item => {
+            const timeStr = item.ts ? new Date(item.ts).toLocaleString() : "N/A";
+            return `
+              <tr>
+                <td>${timeStr}</td>
+                <td>${statusSpan(item.ac, ["ON"])}</td>
+                <td>${statusSpan(item.door, ["CLOSED"])}</td>
+                <td>${statusSpan(item.intrusion, ["NORMAL"])}</td>
+                <td>${item.updated_ms ?? "--"}</td>
+              </tr>
+            `;
+          }).join("");
+        } else {
+          tbody.innerHTML = `<tr><td colspan="5">No logs recorded yet.</td></tr>`;
+        }
+
         document.getElementById("last-seen").textContent = new Date().toLocaleTimeString();
-
         badge.textContent = "LIVE";
         badge.style.background = "#16a34a";
       } catch (e) {
@@ -125,7 +198,7 @@
     }
 
     refreshDashboard();
-    setInterval(refreshDashboard, 3000);
+    setInterval(refreshDashboard, 4000);
   </script>
 </body>
 </html>
