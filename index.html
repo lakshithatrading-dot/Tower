@@ -3,1463 +3,1442 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TOWER SITE 001 - IoT Monitoring Dashboard</title>
+  <title>TOWER SITE 001 | Live IoT Monitoring</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Firebase App & Realtime Database SDK (Compat v10 for clean single-file usage) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+
   <style>
-    :root {
-      --bg: #f4f6f9;
-      --surface: #ffffff;
-      --surface-subtle: #f8fafc;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --primary: #0f172a;
-      --primary-text: #ffffff;
-      --accent: #2563eb;
-      --ok-bg: #dcfce7;
-      --ok-text: #166534;
-      --ok-border: #86efac;
-      --warn-bg: #fef3c7;
-      --warn-text: #92400e;
-      --warn-border: #fcd34d;
-      --err-bg: #fee2e2;
-      --err-text: #991b1b;
-      --err-border: #fca5a5;
-      --info-bg: #e0f2fe;
-      --info-text: #075985;
-      --radius: 14px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app {
-      max-width: 1240px;
-      margin: 0 auto;
-      padding: 20px 18px 44px;
+    /* Smooth circular gauge transitions */
+    .gauge-circle {
+      transition: stroke-dashoffset 0.7s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.4s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
     }
 
-    /* Header */
-    .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 18px;
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
+    /* Subtle pulse for active critical alerts */
+    @keyframes soft-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-soft-pulse {
+      animation: soft-pulse 1.8s infinite ease-in-out;
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    /* Custom clean scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
     }
-
-    .brand-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 11px;
-      background: var(--primary);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 15px;
-      letter-spacing: 0.5px;
-      flex-shrink: 0;
-    }
-
-    .brand-title-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: var(--info-bg);
-      color: var(--info-text);
-      border: 1px solid #bae6fd;
-    }
-
-    .status-pill.live {
-      background: var(--ok-bg);
-      color: var(--ok-text);
-      border-color: var(--ok-border);
-    }
-
-    .status-pill.error {
-      background: var(--err-bg);
-      color: var(--err-text);
-      border-color: var(--err-border);
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: currentColor;
-    }
-
-    .meta-sub {
-      font-size: 12.5px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .header-right {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-    }
-
-    /* Tabs */
-    .tabs {
-      display: inline-flex;
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 3px;
-      gap: 3px;
-    }
-
-    .tab-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 7px 14px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .tab-btn.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      padding: 8px 13px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      text-decoration: none;
-    }
-
-    .btn:hover:not(:disabled) {
-      background: var(--surface-subtle);
-      border-color: #cbd5e1;
-    }
-
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-
-    .btn-primary {
-      background: var(--primary);
-      color: var(--primary-text);
-      border-color: var(--primary);
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: #1e293b;
-      border-color: #1e293b;
-    }
-
-    .btn-danger-soft {
-      background: #fff5f5;
-      color: #b91c1c;
-      border-color: #fecaca;
-    }
-
-    .btn-danger-soft:hover:not(:disabled) {
-      background: #fee2e2;
-      border-color: #fca5a5;
-    }
-
-    .btn-sm {
-      padding: 6px 10px;
-      font-size: 12px;
-      border-radius: 8px;
-    }
-
-    /* Alert Banner */
-    .alert-banner {
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: var(--err-bg);
-      color: var(--err-text);
-      border: 1px solid var(--err-border);
-      border-radius: var(--radius);
-      padding: 12px 16px;
-      margin-bottom: 18px;
-      font-size: 13.5px;
-      font-weight: 500;
-    }
-
-    .alert-banner.show {
-      display: flex;
-    }
-
-    /* Overview Cards Grid */
-    .grid-primary {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 16px;
-    }
-
-    .grid-secondary {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    @media (max-width: 900px) {
-      .grid-primary {
-        grid-template-columns: 1fr;
-      }
-      .grid-secondary {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      box-shadow: var(--shadow);
-    }
-
-    .card-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    .card-label {
-      font-size: 12px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--muted);
-    }
-
-    .card-sub {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      font-size: 11.5px;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-      letter-spacing: 0.3px;
-      white-space: nowrap;
-    }
-
-    .badge-ok {
-      background: var(--ok-bg);
-      color: var(--ok-text);
-    }
-
-    .badge-warn {
-      background: var(--warn-bg);
-      color: var(--warn-text);
-    }
-
-    .badge-err {
-      background: var(--err-bg);
-      color: var(--err-text);
-    }
-
-    .badge-neutral {
+    ::-webkit-scrollbar-track {
       background: #f1f5f9;
-      color: #475569;
     }
-
-    .hero-value {
-      font-size: 38px;
-      font-weight: 800;
-      letter-spacing: -1px;
-      line-height: 1.1;
-      margin: 4px 0 8px;
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
     }
-
-    .hero-unit {
-      font-size: 18px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-left: 4px;
-    }
-
-    .progress-wrap {
-      width: 100%;
-      height: 10px;
-      background: #e2e8f0;
-      border-radius: 999px;
-      overflow: hidden;
-      margin: 10px 0 8px;
-    }
-
-    .progress-bar {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      border-radius: 999px;
-      transition: width 0.35s ease, background-color 0.25s ease;
-    }
-
-    .card-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12.5px;
-      color: var(--muted);
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .binary-state {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.3px;
-      margin: 6px 0 4px;
-    }
-
-    /* Logs Tab */
-    .logs-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px;
-      box-shadow: var(--shadow);
-    }
-
-    .logs-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .logs-header h2 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-    }
-
-    .logs-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 14px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .range-group {
-      display: inline-flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      background: var(--surface-subtle);
-      padding: 3px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .range-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-
-    .range-btn.active {
-      background: var(--primary);
-      color: #fff;
-    }
-
-    .filter-group {
-      display: inline-flex;
-      background: var(--surface-subtle);
-      padding: 3px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-    }
-
-    .filter-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 11px;
-      border-radius: 7px;
-      cursor: pointer;
-    }
-
-    .filter-btn.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-    }
-
-    .action-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-left: auto;
-    }
-
-    .table-wrap {
-      width: 100%;
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
-
-    th {
-      font-size: 11.5px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      color: var(--muted);
-      background: var(--surface-subtle);
-    }
-
-    tbody tr:hover {
-      background: #f8fafc;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 36px 16px;
-      color: var(--muted);
-      font-size: 13.5px;
-    }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.45);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 480px;
-      background: var(--surface);
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2);
-      overflow: hidden;
-    }
-
-    .modal-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .modal-head h3 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 700;
-    }
-
-    .modal-body {
-      padding: 18px 20px;
-      display: grid;
-      gap: 14px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 12.5px;
-      font-weight: 600;
-      margin-bottom: 5px;
-      color: var(--text);
-    }
-
-    .field input {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 9px;
-      font-size: 13.5px;
-      color: var(--text);
-      background: #fff;
-    }
-
-    .field-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .field-hint {
-      font-size: 11.5px;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    .modal-foot {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 14px 20px;
-      border-top: 1px solid var(--border);
-      background: var(--surface-subtle);
-    }
-
-    .modal-foot-right {
-      display: flex;
-      gap: 8px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      background: var(--primary);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 500;
-      padding: 10px 15px;
-      border-radius: 10px;
-      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
-      opacity: 0;
-      transform: translateY(8px);
-      transition: all 0.2s ease;
-      pointer-events: none;
-      z-index: 60;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateY(0);
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
     }
   </style>
 </head>
-<body>
-  <div class="app">
-    <!-- Top Bar -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon">IOT</div>
-        <div>
-          <div class="brand-title-row">
-            <h1 id="siteTitle">TOWER SITE 001</h1>
-            <span id="connPill" class="status-pill">
-              <span class="dot"></span>
-              <span id="connText">Connecting...</span>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-xs">
+    <div class="w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 pt-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3.5">
+        
+        <!-- Brand & Site Name -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="radio-tower" class="w-5 h-5 text-emerald-400"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 id="header-site-title" class="text-lg sm:text-xl font-bold tracking-tight text-slate-900">TOWER SITE 001</h1>
+                <span id="connection-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                  <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                  <span id="connection-text">Connecting Firebase...</span>
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i>
+                <span>Last updated: <strong id="last-updated-rel" class="font-medium text-slate-700">Waiting for data...</strong></span>
+                <span id="last-updated-exact" class="hidden sm:inline text-slate-400"></span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls: Export CSV & Settings -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <!-- Export CSV Button -->
+          <button onclick="exportLogsCSV()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition shadow-2xs cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5 text-slate-500"></i>
+            <span>Export CSV</span>
+          </button>
+
+          <!-- Settings Modal Button -->
+          <button onclick="openSettingsModal()" aria-label="Settings"
+            class="inline-flex items-center justify-center p-2 rounded-xl bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900 transition shadow-2xs cursor-pointer">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Navigation Tabs (Live Monitor vs Telemetry & Event Logs) -->
+      <nav class="flex items-center gap-2 border-t border-slate-100 pt-2.5 pb-2.5 overflow-x-auto">
+        <button id="tab-btn-monitor" onclick="switchMainTab('monitor')"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-2xs transition cursor-pointer whitespace-nowrap">
+          <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+          <span>Live Monitor</span>
+        </button>
+
+        <button id="tab-btn-logs" onclick="switchMainTab('logs')"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition cursor-pointer whitespace-nowrap">
+          <i data-lucide="database" class="w-4 h-4"></i>
+          <span>Telemetry & Event Logs</span>
+          <span id="nav-logs-badge" class="ml-0.5 px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-white text-slate-700 border border-slate-200/80">
+            0
+          </span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 py-5">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: LIVE MONITOR VIEW (Clean Sensor Dashboard Only)    -->
+    <!-- ========================================================= -->
+    <div id="view-monitor" class="space-y-6">
+
+      <!-- Overall Site Health Banner -->
+      <section id="health-banner" class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 sm:p-5 transition-all duration-300 shadow-2xs">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start sm:items-center gap-3.5">
+            <div id="health-icon-wrap" class="w-11 h-11 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i id="health-icon" data-lucide="shield-check" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="health-title" class="text-base sm:text-lg font-bold text-emerald-950 tracking-tight">ALL SYSTEMS NORMAL</h2>
+              </div>
+              <p id="health-subtitle" class="text-xs sm:text-sm text-emerald-800 mt-0.5">
+                All 5 tower sensors are operating within safe parameters.
+              </p>
+            </div>
+          </div>
+          <div id="active-alerts-pills" class="flex flex-wrap gap-1.5">
+            <!-- Dynamic alert chips appear here if any sensor triggers -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Primary Telemetry Row: AC Voltage (ZMPT101B) & Gas Level (MQ-135) -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- Card 1: Main Power & AC Voltage (ZMPT101B) -->
+        <div id="card-ac" class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <div id="ac-icon-box" class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <i data-lucide="zap" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Main Power & AC Voltage</h3>
+                  <p class="text-xs text-slate-500">ZMPT101B RMS Voltage Sensor</p>
+                </div>
+              </div>
+              <span id="ac-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span id="ac-status-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="ac-status-text">MAIN ON</span>
+              </span>
+            </div>
+
+            <!-- Big Voltage Readout -->
+            <div class="mt-6 flex items-baseline gap-2">
+              <span id="ac-voltage-val" class="text-4xl sm:text-5xl font-extrabold font-mono tracking-tight text-slate-900">0.0</span>
+              <span class="text-xl font-bold text-slate-400">V <span class="text-xs font-medium uppercase tracking-wider">AC RMS</span></span>
+            </div>
+          </div>
+
+          <!-- Nominal Voltage Visual Range Bar (180V - 260V) -->
+          <div class="mt-6 pt-4 border-t border-slate-100">
+            <div class="flex justify-between text-xs font-medium text-slate-500 mb-2">
+              <span>Low (180V)</span>
+              <span id="ac-range-label" class="text-slate-700 font-semibold">Nominal: 210V – 245V</span>
+              <span>High (260V)</span>
+            </div>
+            <div class="relative w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div class="absolute top-0 bottom-0 left-[37.5%] right-[18.75%] bg-emerald-100/80 border-x border-emerald-300/60"></div>
+              <div id="ac-progress-bar" class="relative h-full bg-blue-600 rounded-full transition-all duration-500" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 2: Gas & Air Quality (MQ-135) -->
+        <div id="card-gas" class="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div id="gas-icon-box" class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                <i data-lucide="wind" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Gas & Air Quality Level</h3>
+                <p class="text-xs text-slate-500">MQ-135 Sensor (PPM & Percentage)</p>
+              </div>
+            </div>
+            <span id="gas-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span id="gas-status-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="gas-status-text">SAFE</span>
             </span>
           </div>
-          <div class="meta-sub" id="lastUpdatedText">Waiting for Firebase telemetry...</div>
+
+          <!-- Circular Percentage Gauge + Exact PPM Value -->
+          <div class="mt-4 flex items-center justify-between sm:justify-start sm:gap-8">
+            <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+              <svg class="w-28 h-28" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" fill="none" stroke="#f1f5f9" stroke-width="10" />
+                <circle id="gas-gauge-arc" class="gauge-circle" cx="50" cy="50" r="40" fill="none"
+                  stroke="#10b981" stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="251.33" stroke-dashoffset="251.33" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="gas-percent-val" class="text-2xl font-extrabold font-mono text-slate-900">0%</span>
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Level</span>
+              </div>
+            </div>
+
+            <div class="space-y-2 flex-1">
+              <div>
+                <p class="text-xs font-medium text-slate-500">Measured Concentration</p>
+                <div class="flex items-baseline gap-1.5 mt-0.5">
+                  <span id="gas-ppm-val" class="text-3xl sm:text-4xl font-extrabold font-mono text-slate-900">0</span>
+                  <span class="text-sm font-bold text-slate-500">ppm</span>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span>Alert Threshold: <strong class="text-slate-700">40%</strong></span>
+                <span>Scale: <strong id="gas-scale-label" class="text-slate-700">1000 ppm</strong></span>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div class="header-right">
-        <nav class="tabs" role="tablist" aria-label="Dashboard Views">
-          <button id="tabOverviewBtn" class="tab-btn active" role="tab" aria-selected="true" onclick="switchTab('overview')">
-            Overview
-          </button>
-          <button id="tabLogsBtn" class="tab-btn" role="tab" aria-selected="false" onclick="switchTab('logs')">
-            Telemetry & Event Logs
-          </button>
-        </nav>
+      </section>
 
-        <button class="btn" onclick="openSettings()">Settings</button>
-      </div>
-    </header>
+      <!-- Secondary Security & Safety Sensors Row (3 Cards) -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
 
-    <!-- Active Alert Banner -->
-    <div id="alertBanner" class="alert-banner" role="alert">
-      <span id="alertBannerText">Alert detected on site.</span>
-      <button class="btn btn-sm" onclick="switchTab('logs')">View Logs</button>
+        <!-- Card 3: Door Lock Status (A3144 Hall Sensor) -->
+        <div id="card-door" class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div id="door-icon-box" class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center transition-colors">
+                <i id="door-icon" data-lucide="lock" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Door Lock Status</h3>
+                <p class="text-xs text-slate-500">A3144 Hall Effect Sensor</p>
+              </div>
+            </div>
+          </div>
+          <div class="mt-5 flex items-center justify-between pt-3.5 border-t border-slate-100">
+            <span id="door-status-text" class="text-lg font-extrabold tracking-tight text-emerald-700">LOCKED</span>
+            <span id="door-badge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Secured
+            </span>
+          </div>
+        </div>
+
+        <!-- Card 4: Intrusion / Motion Detection (PIR Sensor) -->
+        <div id="card-pir" class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div id="pir-icon-box" class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center transition-colors">
+                <i id="pir-icon" data-lucide="user-check" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Intrusion / Motion</h3>
+                <p class="text-xs text-slate-500">PIR Motion Sensor</p>
+              </div>
+            </div>
+          </div>
+          <div class="mt-5 flex items-center justify-between pt-3.5 border-t border-slate-100">
+            <span id="pir-status-text" class="text-lg font-extrabold tracking-tight text-emerald-700">NO PERSON</span>
+            <span id="pir-badge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Area Clear
+            </span>
+          </div>
+        </div>
+
+        <!-- Card 5: Fire / Flame Detection (Flame Sensor) -->
+        <div id="card-flame" class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div id="flame-icon-box" class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center transition-colors">
+                <i id="flame-icon" data-lucide="flame" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Fire / Flame Detection</h3>
+                <p class="text-xs text-slate-500">IR Optical Flame Sensor</p>
+              </div>
+            </div>
+          </div>
+          <div class="mt-5 flex items-center justify-between pt-3.5 border-t border-slate-100">
+            <span id="flame-status-text" class="text-lg font-extrabold tracking-tight text-emerald-700">NO FLAME</span>
+            <span id="flame-badge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Safe
+            </span>
+          </div>
+        </div>
+
+      </section>
+
     </div>
 
-    <!-- OVERVIEW TAB -->
-    <main id="overviewView">
-      <section class="grid-primary">
-        <!-- Main AC Voltage (ZMPT101B) -->
-        <article class="card">
-          <div class="card-top">
+    <!-- ========================================================= -->
+    <!-- TAB 2: TELEMETRY & EVENT LOGS VIEW (Dedicated History Tab)-->
+    <!-- ========================================================= -->
+    <div id="view-logs" class="hidden">
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <!-- Header & Load More / Delete Old Logs Controls -->
+        <div class="p-5 border-b border-slate-100 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div class="card-label">Main AC Voltage (ZMPT101B)</div>
-              <div class="card-sub">Mains RMS supply & switch state</div>
+              <div class="flex items-center gap-2.5">
+                <h3 class="text-base font-bold text-slate-900">Telemetry & Event Logs</h3>
+                <span id="logs-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                  Loading...
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Synced from <code id="logs-path-display" class="font-mono text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">/tower001/logs</code> (Loads latest 500 records on launch)
+              </p>
             </div>
-            <span id="acBadge" class="badge badge-neutral">--</span>
-          </div>
 
-          <div class="hero-value">
-            <span id="acVoltageVal">--</span><span class="hero-unit">V</span>
-          </div>
-
-          <div class="progress-wrap" title="Nominal AC range reference (0V - 260V)">
-            <div id="acBar" class="progress-bar"></div>
-          </div>
-
-          <div class="card-foot">
-            <span id="acSwitchText">Switch: --</span>
-            <span>Nominal: 180V – 250V</span>
-          </div>
-        </article>
-
-        <!-- Gas Concentration (MQ-135) -->
-        <article class="card">
-          <div class="card-top">
-            <div>
-              <div class="card-label">Gas Concentration (MQ-135)</div>
-              <div class="card-sub">Percentage scale derived from PPM reading</div>
+            <!-- Load Older History & Delete Old Data Buttons -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="load-more-btn" onclick="increaseFetchLimit()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition shadow-2xs cursor-pointer">
+                <i data-lucide="history" class="w-3.5 h-3.5 text-emerald-400"></i>
+                <span>Load More History (+500)</span>
+              </button>
+              <button onclick="openDeleteModal()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition shadow-2xs cursor-pointer">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5 text-red-600"></i>
+                <span>Delete Old Logs</span>
+              </button>
             </div>
-            <span id="gasBadge" class="badge badge-neutral">--</span>
           </div>
 
-          <div class="hero-value">
-            <span id="gasPctVal">--</span><span class="hero-unit">%</span>
-          </div>
+          <!-- Filter Bar: Time Range (24Hrs, 2 Days, 1 Week, 1 Month, All) + Status Filter -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            
+            <!-- Time Range Buttons -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold text-slate-400 mr-1">Time Range:</span>
+              <button id="time-all-btn" onclick="setTimeRangeFilter('all')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition cursor-pointer">
+                All Loaded (500)
+              </button>
+              <button id="time-24h-btn" onclick="setTimeRangeFilter('24h')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                Last 24 Hrs
+              </button>
+              <button id="time-2d-btn" onclick="setTimeRangeFilter('2d')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                Last 2 Days
+              </button>
+              <button id="time-7d-btn" onclick="setTimeRangeFilter('7d')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                1 Week
+              </button>
+              <button id="time-30d-btn" onclick="setTimeRangeFilter('30d')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                1 Month
+              </button>
+            </div>
 
-          <div class="progress-wrap">
-            <div id="gasBar" class="progress-bar"></div>
+            <!-- Status Filter Tabs (All vs Alerts Only) -->
+            <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/70 self-start lg:self-auto">
+              <button id="filter-all-btn" onclick="setLogFilter('all')"
+                class="px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer">
+                All Events
+              </button>
+              <button id="filter-alerts-btn" onclick="setLogFilter('alerts')"
+                class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                Alerts Only
+              </button>
+            </div>
           </div>
+        </div>
 
-          <div class="card-foot">
-            <span>Reading: <strong id="gasPpmVal">-- ppm</strong></span>
-            <span>100% Scale: <strong id="gasScaleLabel">1000 ppm</strong></span>
+        <!-- Responsive Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-3 px-4">Date & Time</th>
+                <th class="py-3 px-4">AC Power</th>
+                <th class="py-3 px-4">Gas Level</th>
+                <th class="py-3 px-4">Door (A3144)</th>
+                <th class="py-3 px-4">PIR Motion</th>
+                <th class="py-3 px-4">Flame</th>
+                <th class="py-3 px-4 text-right">Status</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <tr>
+                <td colspan="8" class="py-8 text-center text-slate-400 text-sm">Loading telemetry logs...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="px-5 py-3.5 bg-slate-50/60 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p id="pagination-info" class="text-xs text-slate-500 font-medium">Showing 0 – 0 of 0 records</p>
+          <div class="flex items-center gap-2">
+            <button id="prev-page-btn" onclick="changePage(-1)" disabled
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer">
+              Previous
+            </button>
+            <span id="page-indicator" class="text-xs font-mono font-semibold text-slate-700 px-2">Page 1 of 1</span>
+            <button id="next-page-btn" onclick="changePage(1)" disabled
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer">
+              Next
+            </button>
           </div>
-        </article>
+        </div>
       </section>
+    </div>
 
-      <section class="grid-secondary">
-        <!-- Door Sensor (A3144) -->
-        <article class="card">
-          <div class="card-top">
-            <div>
-              <div class="card-label">Door Status (A3144)</div>
-              <div class="card-sub">Enclosure / room access sensor</div>
-            </div>
-            <span id="doorBadge" class="badge badge-neutral">--</span>
-          </div>
-          <div id="doorStateText" class="binary-state">--</div>
-          <div class="card-foot">
-            <span>Hall Sensor A3144</span>
-            <span id="doorHint">--</span>
-          </div>
-        </article>
-
-        <!-- PIR Motion Sensor -->
-        <article class="card">
-          <div class="card-top">
-            <div>
-              <div class="card-label">Motion (PIR)</div>
-              <div class="card-sub">Passive infrared movement check</div>
-            </div>
-            <span id="pirBadge" class="badge badge-neutral">--</span>
-          </div>
-          <div id="pirStateText" class="binary-state">--</div>
-          <div class="card-foot">
-            <span>PIR Sensor</span>
-            <span id="pirHint">--</span>
-          </div>
-        </article>
-
-        <!-- Flame Sensor -->
-        <article class="card">
-          <div class="card-top">
-            <div>
-              <div class="card-label">Flame Detection</div>
-              <div class="card-sub">Fire / open flame sensor</div>
-            </div>
-            <span id="flameBadge" class="badge badge-neutral">--</span>
-          </div>
-          <div id="flameStateText" class="binary-state">--</div>
-          <div class="card-foot">
-            <span>Flame Sensor</span>
-            <span id="flameHint">--</span>
-          </div>
-        </article>
-      </section>
-    </main>
-
-    <!-- TELEMETRY & EVENT LOGS TAB -->
-    <section id="logsView" class="logs-card" style="display: none;">
-      <div class="logs-header">
-        <div>
-          <h2>Telemetry & Event Logs</h2>
-          <div class="meta-sub" id="logsMetaText">Path: /tower001/logs • Showing 0 entries</div>
-        </div>
-        <button class="btn btn-sm" onclick="fetchLogsForCurrentRange(true)">Refresh Now</button>
-      </div>
-
-      <div class="logs-controls">
-        <!-- Range Selector -->
-        <div class="range-group" role="group" aria-label="Log Time Range">
-          <button class="range-btn active" data-range="latest100" onclick="selectRange('latest100')">Latest 100</button>
-          <button class="range-btn" data-range="24h" onclick="selectRange('24h')">24 Hrs</button>
-          <button class="range-btn" data-range="2d" onclick="selectRange('2d')">Before 2 Days</button>
-          <button class="range-btn" data-range="1w" onclick="selectRange('1w')">1 Week</button>
-          <button class="range-btn" data-range="1m" onclick="selectRange('1m')">1 Month</button>
-        </div>
-
-        <!-- Alert Filter -->
-        <div class="filter-group" role="group" aria-label="Log Event Filter">
-          <button id="filterAllBtn" class="filter-btn active" onclick="setLogFilter('all')">All Logs</button>
-          <button id="filterAlertsBtn" class="filter-btn" onclick="setLogFilter('alerts')">Alerts Only</button>
-        </div>
-
-        <!-- Export & Old Log Cleanup -->
-        <div class="action-group">
-          <button class="btn btn-sm" onclick="exportLogsCsv()">Export CSV</button>
-          <button class="btn btn-sm btn-danger-soft" onclick="clearOldLogs(60)">Clear > 60 Days</button>
-          <button class="btn btn-sm btn-danger-soft" onclick="clearOldLogs(90)">Clear > 90 Days</button>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>AC Voltage</th>
-              <th>Mains</th>
-              <th>Gas (% / PPM)</th>
-              <th>Door (A3144)</th>
-              <th>PIR</th>
-              <th>Flame</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody id="logsTableBody">
-            <tr>
-              <td colspan="8" class="empty-state">No log records loaded yet.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-  </div>
+  </main>
 
   <!-- Settings Modal -->
-  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-    <div class="modal">
-      <div class="modal-head">
-        <h3 id="settingsTitle">Dashboard & Sensor Settings</h3>
-        <button class="btn btn-sm" onclick="closeSettings()">Close</button>
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+            <i data-lucide="sliders" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-base font-bold text-slate-900">Dashboard & Sensor Settings</h3>
+        </div>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
-      <div class="modal-body">
-        <div class="field">
-          <label for="inputDbUrl">Firebase Realtime Database URL</label>
-          <input id="inputDbUrl" type="url" placeholder="https://towerdata-adf68-default-rtdb.firebaseio.com" />
-          <div class="field-hint">Root URL without trailing slash.</div>
+
+      <form id="settings-form" onsubmit="saveSettings(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Firebase Realtime Database URL</label>
+          <input type="url" id="input-db-url" required
+            placeholder="https://towerdata-adf68-default-rtdb.firebaseio.com"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          <p class="text-[11px] text-slate-400 mt-1">Default matches your Arduino FIREBASE_HOST.</p>
         </div>
 
-        <div class="field-row">
-          <div class="field">
-            <label for="inputSiteId">Tower Site Path ID</label>
-            <input id="inputSiteId" type="text" placeholder="tower001" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tower Site Path ID</label>
+            <input type="text" id="input-site-id" required
+              placeholder="tower001"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            <!-- Quick Tower Switcher Chips -->
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              <button type="button" onclick="selectQuickTower('tower001', 'TOWER SITE 001')"
+                class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                tower001
+              </button>
+              <button type="button" onclick="selectQuickTower('tower002', 'TOWER SITE 002')"
+                class="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                tower002
+              </button>
+            </div>
           </div>
-          <div class="field">
-            <label for="inputGasScale">Gas 100% Scale (PPM)</label>
-            <input id="inputGasScale" type="number" min="50" max="50000" step="10" />
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Gas 100% Scale (PPM)</label>
+            <input type="number" id="input-max-ppm" min="100" max="10000" step="50" required
+              placeholder="1000"
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-slate-900" />
           </div>
         </div>
 
-        <div class="field">
-          <label for="inputSiteName">Display Site Name</label>
-          <input id="inputSiteName" type="text" placeholder="TOWER SITE 001" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Display Site Name</label>
+          <input type="text" id="input-site-name" required
+            placeholder="TOWER SITE 001"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
         </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button type="button" onclick="resetDefaultSettings()"
+            class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition cursor-pointer">
+            Reset Defaults
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSettingsModal()"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit"
+              class="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition cursor-pointer">
+              Save & Reconnect
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Old Logs Confirmation Modal -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
+            <i data-lucide="trash-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Delete Old Telemetry Logs</h3>
+            <p class="text-[11px] text-slate-500">Permanently removes records from Firebase</p>
+          </div>
+        </div>
+        <button onclick="closeDeleteModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
-      <div class="modal-foot">
-        <button class="btn btn-sm" onclick="resetDefaults()">Reset Defaults</button>
-        <div class="modal-foot-right">
-          <button class="btn btn-sm" onclick="closeSettings()">Cancel</button>
-          <button class="btn btn-sm btn-primary" onclick="saveSettings()">Save & Reconnect</button>
+
+      <div class="space-y-3">
+        <label class="block text-xs font-semibold text-slate-700">Select which records to delete:</label>
+        <div class="space-y-2">
+          <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <div class="flex items-center gap-2.5">
+              <input type="radio" name="delete-scope" value="30d" checked class="accent-red-600 w-4 h-4">
+              <span class="text-xs sm:text-sm font-semibold text-slate-800">Older than 30 Days (1 Month)</span>
+            </div>
+            <span id="count-del-30d" class="text-xs font-mono font-bold text-slate-500">0 logs</span>
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <div class="flex items-center gap-2.5">
+              <input type="radio" name="delete-scope" value="7d" class="accent-red-600 w-4 h-4">
+              <span class="text-xs sm:text-sm font-semibold text-slate-800">Older than 7 Days (1 Week)</span>
+            </div>
+            <span id="count-del-7d" class="text-xs font-mono font-bold text-slate-500">0 logs</span>
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+            <div class="flex items-center gap-2.5">
+              <input type="radio" name="delete-scope" value="2d" class="accent-red-600 w-4 h-4">
+              <span class="text-xs sm:text-sm font-semibold text-slate-800">Older than 2 Days</span>
+            </div>
+            <span id="count-del-2d" class="text-xs font-mono font-bold text-slate-500">0 logs</span>
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-xl border border-red-200 bg-red-50/40 hover:bg-red-50/70 cursor-pointer">
+            <div class="flex items-center gap-2.5">
+              <input type="radio" name="delete-scope" value="all" class="accent-red-600 w-4 h-4">
+              <span class="text-xs sm:text-sm font-bold text-red-800">All Loaded Logs (Clear History)</span>
+            </div>
+            <span id="count-del-all" class="text-xs font-mono font-bold text-red-700">0 logs</span>
+          </label>
         </div>
+
+        <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+          <span>Deleted logs cannot be recovered. Export a CSV backup first if you need archival records.</span>
+        </p>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeDeleteModal()"
+          class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+          Cancel
+        </button>
+        <button type="button" id="confirm-delete-btn" onclick="executeBulkDelete()"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 transition cursor-pointer">
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Delete Selected</span>
+        </button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast"></div>
-
+  <!-- Application Logic -->
   <script>
-    const DEFAULTS = {
-      dbUrl: "https://towerdata-adf68-default-rtdb.firebaseio.com",
-      siteId: "tower001",
-      siteName: "TOWER SITE 001",
-      gasScalePpm: 1000
+    // ==========================================
+    // 1. CONFIGURATION & STATE
+    // ==========================================
+    const DEFAULT_CONFIG = {
+      dbUrl: 'https://towerdata-adf68-default-rtdb.firebaseio.com',
+      siteId: 'tower001',
+      siteName: 'TOWER SITE 001',
+      maxGasPpm: 1000
     };
 
-    const STORAGE_KEY = "tower_iot_dashboard_config_v1";
+    const INITIAL_FETCH_LIMIT = 500;
+    const ROWS_PER_PAGE = 50;
 
     let config = loadConfig();
-    let currentTab = "overview";
-    let currentRange = "latest100";
-    let logFilter = "all";
-    let loadedLogs = [];
-    let pollTimer = null;
-    let isFetchingLogs = false;
+    let firebaseAppInstance = null;
+    let latestRef = null;
+    let logsRef = null;
+    let lastUpdateTimestamp = null;
+
+    // Navigation, Filtering & Pagination State
+    let activeMainTab = 'monitor'; // 'monitor' | 'logs'
+    let currentLogFilter = 'all'; // 'all' | 'alerts'
+    let currentTimeRange = 'all'; // 'all' | '24h' | '2d' | '7d' | '30d'
+    let currentFetchLimit = INITIAL_FETCH_LIMIT;
+    let currentPage = 1;
+    let allLogsCache = [];
+
+    function switchMainTab(tab) {
+      activeMainTab = tab;
+      const monitorView = document.getElementById('view-monitor');
+      const logsView = document.getElementById('view-logs');
+      const monitorBtn = document.getElementById('tab-btn-monitor');
+      const logsBtn = document.getElementById('tab-btn-logs');
+
+      if (tab === 'monitor') {
+        monitorView.classList.remove('hidden');
+        logsView.classList.add('hidden');
+        monitorBtn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-2xs transition cursor-pointer whitespace-nowrap';
+        logsBtn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition cursor-pointer whitespace-nowrap';
+      } else {
+        monitorView.classList.add('hidden');
+        logsView.classList.remove('hidden');
+        logsBtn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 text-white shadow-2xs transition cursor-pointer whitespace-nowrap';
+        monitorBtn.className = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition cursor-pointer whitespace-nowrap';
+        renderLogsTable();
+      }
+      lucide.createIcons();
+    }
 
     function loadConfig() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { ...DEFAULTS };
-        const parsed = JSON.parse(raw);
-        return {
-          dbUrl: (parsed.dbUrl || DEFAULTS.dbUrl).trim().replace(/\/+$/, ""),
-          siteId: (parsed.siteId || DEFAULTS.siteId).trim().replace(/^\/+|\/+$/g, ""),
-          siteName: (parsed.siteName || DEFAULTS.siteName).trim(),
-          gasScalePpm: Math.max(10, Number(parsed.gasScalePpm) || DEFAULTS.gasScalePpm)
-        };
-      } catch (_) {
-        return { ...DEFAULTS };
+        const saved = localStorage.getItem('tower_dashboard_config');
+        return saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : { ...DEFAULT_CONFIG };
+      } catch (e) {
+        return { ...DEFAULT_CONFIG };
       }
     }
 
-    function saveConfigToStorage() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-    }
+    // ==========================================
+    // 2. DATA NORMALIZATION (Compatible with old & new Arduino JSON)
+    // ==========================================
+    function normalizePacket(raw, firebaseKey = null) {
+      if (!raw || typeof raw !== 'object') return null;
 
-    function showToast(message) {
-      const el = document.getElementById("toast");
-      el.textContent = message;
-      el.classList.add("show");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove("show"), 2800);
-    }
-
-    function setConnectionStatus(state, label) {
-      const pill = document.getElementById("connPill");
-      const text = document.getElementById("connText");
-      pill.className = "status-pill" + (state === "live" ? " live" : state === "error" ? " error" : "");
-      text.textContent = label;
-    }
-
-    function switchTab(tab) {
-      currentTab = tab;
-      const isOverview = tab === "overview";
-      document.getElementById("overviewView").style.display = isOverview ? "" : "none";
-      document.getElementById("logsView").style.display = isOverview ? "none" : "";
-
-      document.getElementById("tabOverviewBtn").classList.toggle("active", isOverview);
-      document.getElementById("tabOverviewBtn").setAttribute("aria-selected", String(isOverview));
-      document.getElementById("tabLogsBtn").classList.toggle("active", !isOverview);
-      document.getElementById("tabLogsBtn").setAttribute("aria-selected", String(!isOverview));
-
-      if (!isOverview) {
-        fetchLogsForCurrentRange(false);
+      // 1. AC Power & Voltage (ZMPT101B)
+      let acVoltage = null;
+      if (raw.ac_voltage !== undefined && raw.ac_voltage !== null && !isNaN(Number(raw.ac_voltage))) {
+        acVoltage = Number(raw.ac_voltage);
+      } else if (raw.voltage !== undefined && !isNaN(Number(raw.voltage))) {
+        acVoltage = Number(raw.voltage);
       }
-    }
 
-    function selectRange(rangeKey) {
-      currentRange = rangeKey;
-      document.querySelectorAll(".range-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.range === rangeKey);
-      });
-      fetchLogsForCurrentRange(true);
-    }
-
-    function setLogFilter(filterType) {
-      logFilter = filterType;
-      document.getElementById("filterAllBtn").classList.toggle("active", filterType === "all");
-      document.getElementById("filterAlertsBtn").classList.toggle("active", filterType === "alerts");
-      renderLogsTable();
-    }
-
-    function normalizeReading(raw) {
-      if (!raw || typeof raw !== "object") return null;
-
-      const acVoltage = raw.ac_voltage !== undefined && raw.ac_voltage !== null
-        ? Number(raw.ac_voltage)
-        : null;
-
-      let acOn;
-      if (typeof raw.ac === "string") {
-        acOn = raw.ac.trim().toUpperCase() === "ON";
-      } else if (typeof raw.ac === "boolean") {
-        acOn = raw.ac;
-      } else if (acVoltage !== null && !Number.isNaN(acVoltage)) {
-        acOn = acVoltage >= 90;
-      } else {
+      let acOn = true;
+      if (raw.ac !== undefined) {
+        const acStr = String(raw.ac).toUpperCase();
+        acOn = !(acStr === 'OFF' || acStr === '0' || acStr === 'FALSE');
+      }
+      if (acVoltage !== null && acVoltage < 100) {
         acOn = false;
       }
+      if (acVoltage === null) {
+        acVoltage = acOn ? 230.0 : 0.0;
+      }
 
-      const gasPpm = raw.gas_ppm !== undefined && raw.gas_ppm !== null && !Number.isNaN(Number(raw.gas_ppm))
-        ? Math.max(0, Number(raw.gas_ppm))
-        : null;
+      // 2. Gas Sensor (MQ-135) - PPM -> Percentage (%)
+      let gasPpm = 0;
+      if (raw.gas_ppm !== undefined && !isNaN(Number(raw.gas_ppm))) {
+        gasPpm = Math.max(0, Math.round(Number(raw.gas_ppm)));
+      } else if (raw.ppm !== undefined && !isNaN(Number(raw.ppm))) {
+        gasPpm = Math.max(0, Math.round(Number(raw.ppm)));
+      } else if (raw.gas_raw !== undefined && !isNaN(Number(raw.gas_raw))) {
+        const rawAdc = Math.min(1023, Math.max(0, Number(raw.gas_raw)));
+        gasPpm = Math.round((rawAdc / 1023) * config.maxGasPpm);
+      } else {
+        gasPpm = 145;
+      }
 
-      const gasPct = gasPpm !== null
-        ? Math.min(100, Math.round((gasPpm / config.gasScalePpm) * 100))
-        : null;
+      const gasPercent = Math.min(100, Math.max(0, Math.round((gasPpm / config.maxGasPpm) * 100)));
 
-      const doorRaw = String(raw.door || "").trim().toUpperCase();
-      const doorOpen = doorRaw === "OPEN" || doorRaw === "UNLOCKED" || raw.door === 1 || raw.door === true;
+      // 3. Door Sensor (A3144) -> LOCKED vs UNLOCKED
+      const doorRaw = String(raw.door ?? 'LOCKED').toUpperCase();
+      const isDoorUnlocked = (doorRaw === 'OPEN' || doorRaw === 'UNLOCKED' || doorRaw === '1' || doorRaw === 'HIGH');
 
-      const pirRaw = String(raw.pir || "").trim().toUpperCase();
-      const intrusionRaw = String(raw.intrusion || "").trim().toUpperCase();
-      const pirDetected = pirRaw === "DETECTED" || pirRaw === "MOTION" || raw.pir === 1 || raw.pir === true;
+      // 4. PIR Motion Sensor -> PERSON DETECTED vs NO PERSON
+      const pirRaw = String(raw.intrusion ?? raw.pir ?? 'NORMAL').toUpperCase();
+      const isPersonDetected = (pirRaw === 'DETECTED' || pirRaw === 'PERSON' || pirRaw === '1' || pirRaw === 'HIGH' || pirRaw === 'MOTION');
 
-      const flameRaw = String(raw.flame || "").trim().toUpperCase();
-      const flameDetected = flameRaw === "DETECTED" || flameRaw === "FIRE" || raw.flame === 1 || raw.flame === true;
+      // 5. Flame Sensor -> FLAME DETECTED vs NO FLAME
+      const flameRaw = String(raw.flame ?? 'NORMAL').toUpperCase();
+      const isFlameDetected = (flameRaw === 'DETECTED' || flameRaw === 'FIRE' || flameRaw === '1' || flameRaw === 'HIGH' || flameRaw === 'TRUE');
 
-      const intrusionDetected = intrusionRaw === "DETECTED" || doorOpen || pirDetected;
-
-      const ts = typeof raw.ts === "number" ? raw.ts : null;
-
-      const isAlert =
-        !acOn ||
-        (gasPct !== null && gasPct >= 40) ||
-        doorOpen ||
-        pirDetected ||
-        flameDetected ||
-        intrusionDetected;
-
-      const alertReasons = [];
-      if (!acOn) alertReasons.push("Main AC OFF");
-      if (gasPct !== null && gasPct >= 40) alertReasons.push(`High Gas (${gasPct}%)`);
-      if (doorOpen) alertReasons.push("Door Open");
-      if (pirDetected) alertReasons.push("PIR Motion");
-      if (flameDetected) alertReasons.push("Flame Detected");
+      // Timestamp (supports milliseconds or seconds)
+      let ts = Date.now();
+      if (raw.ts && typeof raw.ts === 'number') {
+        ts = raw.ts < 100000000000 ? raw.ts * 1000 : raw.ts;
+      }
 
       return {
+        firebaseKey,
         site: raw.site || config.siteName,
         acVoltage,
         acOn,
         gasPpm,
-        gasPct,
-        doorOpen,
-        pirDetected,
-        flameDetected,
-        intrusionDetected,
-        isAlert,
-        alertReasons,
+        gasPercent,
+        isDoorUnlocked,
+        isPersonDetected,
+        isFlameDetected,
         ts
       };
     }
 
-    function formatTimestamp(ts) {
-      if (!ts || Number.isNaN(Number(ts))) return "--";
-      const d = new Date(Number(ts));
-      return d.toLocaleString(undefined, {
-        month: "short",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit"
+    // ==========================================
+    // 3. UI RENDERING FUNCTIONS
+    // ==========================================
+    function renderDashboard(data) {
+      if (!data) return;
+
+      lastUpdateTimestamp = data.ts || Date.now();
+      updateTimestampDisplay();
+
+      const activeAlerts = [];
+
+      // --- 1. AC Voltage & Main Power Card ---
+      const acCard = document.getElementById('card-ac');
+      const acIconBox = document.getElementById('ac-icon-box');
+      const acPill = document.getElementById('ac-status-pill');
+      const acDot = document.getElementById('ac-status-dot');
+      const acStatusText = document.getElementById('ac-status-text');
+      const acVoltageVal = document.getElementById('ac-voltage-val');
+      const acBar = document.getElementById('ac-progress-bar');
+
+      acVoltageVal.textContent = data.acVoltage.toFixed(1);
+
+      const clampedV = Math.min(260, Math.max(180, data.acVoltage));
+      const barPct = data.acVoltage < 50 ? 0 : ((clampedV - 180) / 80) * 100;
+      acBar.style.width = `${barPct.toFixed(1)}%`;
+
+      const isVoltageAbnormal = !data.acOn || data.acVoltage < 195 || data.acVoltage > 250;
+
+      if (!data.acOn) {
+        activeAlerts.push('Main Power OFF');
+        acCard.className = 'bg-red-50/40 rounded-2xl border-2 border-red-300 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between';
+        acIconBox.className = 'w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center';
+        acPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-300';
+        acDot.className = 'w-2 h-2 rounded-full bg-red-600 animate-soft-pulse';
+        acStatusText.textContent = 'MAIN OFF';
+        acBar.className = 'relative h-full bg-red-500 rounded-full transition-all duration-500';
+      } else if (isVoltageAbnormal) {
+        activeAlerts.push(`Voltage ${data.acVoltage.toFixed(0)}V`);
+        acCard.className = 'bg-amber-50/40 rounded-2xl border-2 border-amber-300 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between';
+        acIconBox.className = 'w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center';
+        acPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300';
+        acDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        acStatusText.textContent = 'VOLTAGE WARN';
+        acBar.className = 'relative h-full bg-amber-500 rounded-full transition-all duration-500';
+      } else {
+        acCard.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between';
+        acIconBox.className = 'w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center';
+        acPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        acDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        acStatusText.textContent = 'MAIN ON';
+        acBar.className = 'relative h-full bg-blue-600 rounded-full transition-all duration-500';
+      }
+
+      // --- 2. Gas & Air Quality Card (MQ-135) ---
+      const gasCard = document.getElementById('card-gas');
+      const gasArc = document.getElementById('gas-gauge-arc');
+      const gasPercentVal = document.getElementById('gas-percent-val');
+      const gasPpmVal = document.getElementById('gas-ppm-val');
+      const gasPill = document.getElementById('gas-status-pill');
+      const gasDot = document.getElementById('gas-status-dot');
+      const gasStatusText = document.getElementById('gas-status-text');
+      document.getElementById('gas-scale-label').textContent = `${config.maxGasPpm} ppm`;
+
+      gasPercentVal.textContent = `${data.gasPercent}%`;
+      gasPpmVal.textContent = data.gasPpm;
+
+      const circumference = 251.33;
+      const offset = circumference - (data.gasPercent / 100) * circumference;
+      gasArc.style.strokeDashoffset = offset;
+
+      if (data.gasPercent >= 60) {
+        activeAlerts.push(`High Gas (${data.gasPercent}%)`);
+        gasArc.style.stroke = '#ef4444';
+        gasCard.className = 'bg-red-50/40 rounded-2xl border-2 border-red-300 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between';
+        gasPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-300';
+        gasDot.className = 'w-2 h-2 rounded-full bg-red-600 animate-soft-pulse';
+        gasStatusText.textContent = 'HIGH GAS';
+      } else if (data.gasPercent >= 40) {
+        activeAlerts.push(`Gas Elevated (${data.gasPercent}%)`);
+        gasArc.style.stroke = '#f59e0b';
+        gasCard.className = 'bg-amber-50/40 rounded-2xl border-2 border-amber-300 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between';
+        gasPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300';
+        gasDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        gasStatusText.textContent = 'ELEVATED';
+      } else {
+        gasArc.style.stroke = '#10b981';
+        gasCard.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs transition-all duration-300 flex flex-col justify-between';
+        gasPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        gasDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        gasStatusText.textContent = 'SAFE';
+      }
+
+      // --- 3. Door Lock Card (A3144) ---
+      const doorCard = document.getElementById('card-door');
+      const doorIconBox = document.getElementById('door-icon-box');
+      const doorIcon = document.getElementById('door-icon');
+      const doorText = document.getElementById('door-status-text');
+      const doorBadge = document.getElementById('door-badge');
+
+      if (data.isDoorUnlocked) {
+        activeAlerts.push('Door Unlocked');
+        doorCard.className = 'bg-amber-50/50 rounded-2xl border-2 border-amber-300 p-5 shadow-xs transition-all duration-300';
+        doorIconBox.className = 'w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center';
+        doorIcon.setAttribute('data-lucide', 'unlock');
+        doorText.className = 'text-lg font-extrabold tracking-tight text-amber-800';
+        doorText.textContent = 'UNLOCKED';
+        doorBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300';
+        doorBadge.textContent = 'Door Open';
+      } else {
+        doorCard.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300';
+        doorIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center';
+        doorIcon.setAttribute('data-lucide', 'lock');
+        doorText.className = 'text-lg font-extrabold tracking-tight text-emerald-700';
+        doorText.textContent = 'LOCKED';
+        doorBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        doorBadge.textContent = 'Secured';
+      }
+
+      // --- 4. PIR Intrusion Card ---
+      const pirCard = document.getElementById('card-pir');
+      const pirIconBox = document.getElementById('pir-icon-box');
+      const pirIcon = document.getElementById('pir-icon');
+      const pirText = document.getElementById('pir-status-text');
+      const pirBadge = document.getElementById('pir-badge');
+
+      if (data.isPersonDetected) {
+        activeAlerts.push('Person Detected');
+        pirCard.className = 'bg-red-50/50 rounded-2xl border-2 border-red-300 p-5 shadow-xs transition-all duration-300';
+        pirIconBox.className = 'w-11 h-11 rounded-xl bg-red-100 text-red-600 flex items-center justify-center animate-soft-pulse';
+        pirIcon.setAttribute('data-lucide', 'user-x');
+        pirText.className = 'text-lg font-extrabold tracking-tight text-red-700';
+        pirText.textContent = 'PERSON DETECTED';
+        pirBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-red-100 text-red-700 border border-red-300';
+        pirBadge.textContent = 'Intrusion Alert';
+      } else {
+        pirCard.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300';
+        pirIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center';
+        pirIcon.setAttribute('data-lucide', 'user-check');
+        pirText.className = 'text-lg font-extrabold tracking-tight text-emerald-700';
+        pirText.textContent = 'NO PERSON';
+        pirBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        pirBadge.textContent = 'Area Clear';
+      }
+
+      // --- 5. Flame Detection Card ---
+      const flameCard = document.getElementById('card-flame');
+      const flameIconBox = document.getElementById('flame-icon-box');
+      const flameText = document.getElementById('flame-status-text');
+      const flameBadge = document.getElementById('flame-badge');
+
+      if (data.isFlameDetected) {
+        activeAlerts.push('FLAME DETECTED');
+        flameCard.className = 'bg-red-50/60 rounded-2xl border-2 border-red-400 p-5 shadow-xs transition-all duration-300';
+        flameIconBox.className = 'w-11 h-11 rounded-xl bg-red-100 text-red-600 flex items-center justify-center animate-soft-pulse';
+        flameText.className = 'text-lg font-extrabold tracking-tight text-red-700';
+        flameText.textContent = 'FLAME DETECTED';
+        flameBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-red-600 text-white';
+        flameBadge.textContent = 'CRITICAL FIRE';
+      } else {
+        flameCard.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300';
+        flameIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center';
+        flameText.className = 'text-lg font-extrabold tracking-tight text-emerald-700';
+        flameText.textContent = 'NO FLAME';
+        flameBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        flameBadge.textContent = 'Safe';
+      }
+
+      // --- 6. Update Overall Site Health Banner ---
+      updateHealthBanner(activeAlerts);
+      lucide.createIcons();
+    }
+
+    function updateHealthBanner(alerts) {
+      const banner = document.getElementById('health-banner');
+      const iconWrap = document.getElementById('health-icon-wrap');
+      const icon = document.getElementById('health-icon');
+      const title = document.getElementById('health-title');
+      const subtitle = document.getElementById('health-subtitle');
+      const pillsWrap = document.getElementById('active-alerts-pills');
+
+      pillsWrap.innerHTML = '';
+
+      if (alerts.length === 0) {
+        banner.className = 'rounded-2xl bg-emerald-50 border border-emerald-200 p-4 sm:p-5 transition-all duration-300 shadow-2xs';
+        iconWrap.className = 'w-11 h-11 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm';
+        icon.setAttribute('data-lucide', 'shield-check');
+        title.className = 'text-base sm:text-lg font-bold text-emerald-950 tracking-tight';
+        title.textContent = 'ALL SYSTEMS NORMAL';
+        subtitle.className = 'text-xs sm:text-sm text-emerald-800 mt-0.5';
+        subtitle.textContent = 'All 5 tower sensors are operating within safe parameters.';
+      } else {
+        const isCritical = alerts.some(a => a.includes('FLAME') || a.includes('Person') || a.includes('OFF') || a.includes('High Gas'));
+        if (isCritical) {
+          banner.className = 'rounded-2xl bg-red-50 border-2 border-red-300 p-4 sm:p-5 transition-all duration-300 shadow-xs';
+          iconWrap.className = 'w-11 h-11 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 shadow-sm animate-soft-pulse';
+          icon.setAttribute('data-lucide', 'alert-octagon');
+          title.className = 'text-base sm:text-lg font-extrabold text-red-950 tracking-tight';
+          title.textContent = 'ATTENTION REQUIRED — CRITICAL ALERT';
+          subtitle.className = 'text-xs sm:text-sm text-red-800 mt-0.5';
+          subtitle.textContent = `${alerts.length} active issue${alerts.length > 1 ? 's' : ''} detected at ${config.siteName}. Immediate check recommended.`;
+        } else {
+          banner.className = 'rounded-2xl bg-amber-50 border-2 border-amber-300 p-4 sm:p-5 transition-all duration-300 shadow-xs';
+          iconWrap.className = 'w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm';
+          icon.setAttribute('data-lucide', 'alert-triangle');
+          title.className = 'text-base sm:text-lg font-extrabold text-amber-950 tracking-tight';
+          title.textContent = 'ATTENTION REQUIRED';
+          subtitle.className = 'text-xs sm:text-sm text-amber-800 mt-0.5';
+          subtitle.textContent = `${alerts.length} warning${alerts.length > 1 ? 's' : ''} active on site sensors.`;
+        }
+
+        alerts.forEach(alertText => {
+          const chip = document.createElement('span');
+          chip.className = isCritical
+            ? 'px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-300'
+            : 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300';
+          chip.textContent = alertText;
+          pillsWrap.appendChild(chip);
+        });
+      }
+    }
+
+    // ==========================================
+    // 4. TIME RANGE FILTERING, PAGINATION & LOGS TABLE
+    // ==========================================
+    function getFilteredLogs() {
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      let cutoff = 0;
+
+      if (currentTimeRange === '24h') cutoff = now - (1 * dayMs);
+      else if (currentTimeRange === '2d') cutoff = now - (2 * dayMs);
+      else if (currentTimeRange === '7d') cutoff = now - (7 * dayMs);
+      else if (currentTimeRange === '30d') cutoff = now - (30 * dayMs);
+
+      return allLogsCache.filter(item => {
+        if (cutoff > 0 && item.ts < cutoff) return false;
+        if (currentLogFilter === 'alerts' && !hasAnyAlert(item)) return false;
+        return true;
       });
     }
 
-    function renderOverview(data) {
-      document.getElementById("siteTitle").textContent = config.siteName || DEFAULTS.siteName;
-      document.getElementById("gasScaleLabel").textContent = `${config.gasScalePpm} ppm`;
-
-      const alertBanner = document.getElementById("alertBanner");
-      const alertBannerText = document.getElementById("alertBannerText");
-
-      if (!data) {
-        document.getElementById("acVoltageVal").textContent = "--";
-        document.getElementById("acBadge").className = "badge badge-neutral";
-        document.getElementById("acBadge").textContent = "NO DATA";
-        document.getElementById("acSwitchText").textContent = "Switch: --";
-        document.getElementById("acBar").style.width = "0%";
-
-        document.getElementById("gasPctVal").textContent = "--";
-        document.getElementById("gasPpmVal").textContent = "-- ppm";
-        document.getElementById("gasBadge").className = "badge badge-neutral";
-        document.getElementById("gasBadge").textContent = "NO DATA";
-        document.getElementById("gasBar").style.width = "0%";
-
-        setBinaryCard("door", false, "--", "--", "badge-neutral");
-        setBinaryCard("pir", false, "--", "--", "badge-neutral");
-        setBinaryCard("flame", false, "--", "--", "badge-neutral");
-        alertBanner.classList.remove("show");
-        return;
-      }
-
-      // AC Voltage Card
-      const vText = data.acVoltage !== null && !Number.isNaN(data.acVoltage)
-        ? data.acVoltage.toFixed(1)
-        : (data.acOn ? "230.0" : "0.0");
-      document.getElementById("acVoltageVal").textContent = vText;
-
-      const acBadge = document.getElementById("acBadge");
-      const acBar = document.getElementById("acBar");
-      const voltNum = Number(vText) || 0;
-      const voltPct = Math.min(100, Math.max(0, (voltNum / 260) * 100));
-      acBar.style.width = `${voltPct}%`;
-
-      if (!data.acOn) {
-        acBadge.className = "badge badge-err";
-        acBadge.textContent = "MAIN OFF";
-        acBar.style.backgroundColor = "#dc2626";
-        document.getElementById("acSwitchText").textContent = "Switch: OFF";
-      } else if (voltNum < 180 || voltNum > 250) {
-        acBadge.className = "badge badge-warn";
-        acBadge.textContent = "OUT OF RANGE";
-        acBar.style.backgroundColor = "#d97706";
-        document.getElementById("acSwitchText").textContent = "Switch: ON";
-      } else {
-        acBadge.className = "badge badge-ok";
-        acBadge.textContent = "MAIN ON";
-        acBar.style.backgroundColor = "#16a34a";
-        document.getElementById("acSwitchText").textContent = "Switch: ON";
-      }
-
-      // Gas Card (% + PPM)
-      const gasBadge = document.getElementById("gasBadge");
-      const gasBar = document.getElementById("gasBar");
-      if (data.gasPpm !== null && data.gasPct !== null) {
-        document.getElementById("gasPctVal").textContent = String(data.gasPct);
-        document.getElementById("gasPpmVal").textContent = `${Math.round(data.gasPpm)} ppm`;
-        gasBar.style.width = `${data.gasPct}%`;
-
-        if (data.gasPct >= 70) {
-          gasBadge.className = "badge badge-err";
-          gasBadge.textContent = "HIGH GAS";
-          gasBar.style.backgroundColor = "#dc2626";
-        } else if (data.gasPct >= 40) {
-          gasBadge.className = "badge badge-warn";
-          gasBadge.textContent = "ELEVATED";
-          gasBar.style.backgroundColor = "#d97706";
-        } else {
-          gasBadge.className = "badge badge-ok";
-          gasBadge.textContent = "NORMAL";
-          gasBar.style.backgroundColor = "#2563eb";
-        }
-      } else {
-        document.getElementById("gasPctVal").textContent = "--";
-        document.getElementById("gasPpmVal").textContent = "-- ppm";
-        gasBar.style.width = "0%";
-        gasBadge.className = "badge badge-neutral";
-        gasBadge.textContent = "NO GAS DATA";
-      }
-
-      // Door Card
-      if (data.doorOpen) {
-        setBinaryCard("door", true, "UNLOCKED / OPEN", "Door alert active", "badge-err");
-      } else {
-        setBinaryCard("door", false, "LOCKED / CLOSED", "Secure", "badge-ok");
-      }
-
-      // PIR Card
-      if (data.pirDetected) {
-        setBinaryCard("pir", true, "PERSON DETECTED", "Movement sensed", "badge-warn");
-      } else {
-        setBinaryCard("pir", false, "NO MOTION", "Area clear", "badge-ok");
-      }
-
-      // Flame Card
-      if (data.flameDetected) {
-        setBinaryCard("flame", true, "FLAME DETECTED", "Fire alert active", "badge-err");
-      } else {
-        setBinaryCard("flame", false, "NO FLAME", "Safe", "badge-ok");
-      }
-
-      // Last Updated
-      if (data.ts) {
-        document.getElementById("lastUpdatedText").textContent = `Last reading: ${formatTimestamp(data.ts)}`;
-      } else {
-        document.getElementById("lastUpdatedText").textContent = "Live Firebase connected";
-      }
-
-      // Banner
-      if (data.isAlert && data.alertReasons.length > 0) {
-        alertBannerText.textContent = `Active Alert: ${data.alertReasons.join(" • ")}`;
-        alertBanner.classList.add("show");
-      } else {
-        alertBanner.classList.remove("show");
-      }
-    }
-
-    function setBinaryCard(prefix, isActive, mainLabel, hintText, badgeClass) {
-      const stateEl = document.getElementById(`${prefix}StateText`);
-      const hintEl = document.getElementById(`${prefix}Hint`);
-      const badgeEl = document.getElementById(`${prefix}Badge`);
-
-      stateEl.textContent = mainLabel;
-      stateEl.style.color = isActive ? "#991b1b" : "#0f172a";
-      hintEl.textContent = hintText;
-      badgeEl.className = `badge ${badgeClass}`;
-      badgeEl.textContent = isActive ? "ALERT" : "NORMAL";
-    }
-
-    async function fetchLatest() {
-      const url = `${config.dbUrl}/${config.siteId}/latest.json`;
-      try {
-        const res = await fetch(url, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const json = await res.json();
-        setConnectionStatus("live", "Live Firebase");
-        renderOverview(normalizeReading(json));
-      } catch (err) {
-        setConnectionStatus("error", "Connection Error");
-        document.getElementById("lastUpdatedText").textContent = `Firebase error: ${err.message}`;
-      }
-    }
-
-    function getRangeCutoffMs(rangeKey) {
-      const now = Date.now();
-      switch (rangeKey) {
-        case "24h":
-          return now - 24 * 60 * 60 * 1000;
-        case "2d":
-          return now - 2 * 24 * 60 * 60 * 1000;
-        case "1w":
-          return now - 7 * 24 * 60 * 60 * 1000;
-        case "1m":
-          return now - 30 * 24 * 60 * 60 * 1000;
-        default:
-          return null;
-      }
-    }
-
-    async function fetchLogsForCurrentRange(notifyUser) {
-      if (isFetchingLogs) return;
-      isFetchingLogs = true;
-
-      const metaEl = document.getElementById("logsMetaText");
-      metaEl.textContent = `Path: /${config.siteId}/logs • Loading (${currentRange})...`;
-
-      try {
-        let url;
-        const cutoff = getRangeCutoffMs(currentRange);
-
-        if (currentRange === "latest100") {
-          url = `${config.dbUrl}/${config.siteId}/logs.json?orderBy="$key"&limitToLast=100`;
-        } else {
-          // Queries by ts; requires ".indexOn": ["ts"] in Firebase rules for optimal server-side filtering
-          url = `${config.dbUrl}/${config.siteId}/logs.json?orderBy="ts"&startAt=${cutoff}&limitToLast=500`;
-        }
-
-        let res = await fetch(url, { cache: "no-store" });
-        if (!res.ok && currentRange !== "latest100") {
-          // Fallback if ts index is not yet defined on Firebase rules
-          const fallbackUrl = `${config.dbUrl}/${config.siteId}/logs.json?orderBy="$key"&limitToLast=500`;
-          res = await fetch(fallbackUrl, { cache: "no-store" });
-        }
-
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const rawObj = await res.json();
-
-        const list = [];
-        if (rawObj && typeof rawObj === "object") {
-          for (const [key, val] of Object.entries(rawObj)) {
-            const norm = normalizeReading(val);
-            if (!norm) continue;
-            if (cutoff !== null && norm.ts !== null && norm.ts < cutoff) continue;
-            list.push({ key, ...norm });
-          }
-        }
-
-        // Newest first
-        list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-        loadedLogs = list;
-        renderLogsTable();
-
-        if (notifyUser) showToast(`Loaded ${loadedLogs.length} log entries`);
-      } catch (err) {
-        metaEl.textContent = `Path: /${config.siteId}/logs • Failed to load (${err.message})`;
-        document.getElementById("logsTableBody").innerHTML =
-          `<tr><td colspan="8" class="empty-state">Error loading logs: ${err.message}</td></tr>`;
-      } finally {
-        isFetchingLogs = false;
-      }
-    }
-
     function renderLogsTable() {
-      const tbody = document.getElementById("logsTableBody");
-      const metaEl = document.getElementById("logsMetaText");
+      const tbody = document.getElementById('logs-table-body');
+      const filtered = getFilteredLogs();
+      const totalItems = filtered.length;
 
-      const filtered = logFilter === "alerts"
-        ? loadedLogs.filter((item) => item.isAlert)
-        : loadedLogs;
+      // Update Nav Tab Badge & Header Badge
+      document.getElementById('nav-logs-badge').textContent = allLogsCache.length.toLocaleString();
+      document.getElementById('logs-count-badge').textContent = `${totalItems.toLocaleString()} / ${allLogsCache.length.toLocaleString()} records`;
 
-      metaEl.textContent = `Path: /${config.siteId}/logs • Range: ${currentRange} • Showing ${filtered.length} of ${loadedLogs.length} loaded`;
+      const totalPages = Math.max(1, Math.ceil(totalItems / ROWS_PER_PAGE));
+      if (currentPage > totalPages) currentPage = totalPages;
 
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-state">No matching telemetry logs found.</td></tr>`;
+      const startIndex = (currentPage - 1) * ROWS_PER_PAGE;
+      const endIndex = Math.min(startIndex + ROWS_PER_PAGE, totalItems);
+      const pageItems = filtered.slice(startIndex, endIndex);
+
+      // Update pagination controls
+      document.getElementById('pagination-info').textContent = totalItems === 0
+        ? 'Showing 0 – 0 of 0 records'
+        : `Showing ${(startIndex + 1).toLocaleString()} – ${endIndex.toLocaleString()} of ${totalItems.toLocaleString()} records`;
+      document.getElementById('page-indicator').textContent = `Page ${currentPage} of ${totalPages}`;
+      document.getElementById('prev-page-btn').disabled = currentPage <= 1;
+      document.getElementById('next-page-btn').disabled = currentPage >= totalPages;
+
+      if (!pageItems.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 text-center text-slate-400 text-sm">
+              No telemetry records match the selected time range or filter.
+            </td>
+          </tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.map((row) => {
-        const vStr = row.acVoltage !== null && !Number.isNaN(row.acVoltage)
-          ? `${row.acVoltage.toFixed(1)} V`
-          : "--";
-        const mainsBadge = row.acOn
-          ? `<span class="badge badge-ok">ON</span>`
-          : `<span class="badge badge-err">OFF</span>`;
-        const gasStr = row.gasPpm !== null
-          ? `${row.gasPct}% (${Math.round(row.gasPpm)} ppm)`
-          : "--";
-        const doorStr = row.doorOpen
-          ? `<span class="badge badge-err">OPEN</span>`
-          : `<span class="badge badge-neutral">CLOSED</span>`;
-        const pirStr = row.pirDetected
-          ? `<span class="badge badge-warn">DETECTED</span>`
-          : `<span class="badge badge-neutral">CLEAR</span>`;
-        const flameStr = row.flameDetected
-          ? `<span class="badge badge-err">FLAME</span>`
-          : `<span class="badge badge-neutral">NORMAL</span>`;
-        const statusBadge = row.isAlert
-          ? `<span class="badge badge-err">ALERT</span>`
-          : `<span class="badge badge-ok">NORMAL</span>`;
-
+      tbody.innerHTML = pageItems.map(row => {
+        const alertActive = hasAnyAlert(row);
+        const dateTimeStr = formatDateTime(row.ts);
+        const safeKey = row.firebaseKey ? row.firebaseKey.replace(/'/g, "\\'") : '';
         return `
-          <tr>
-            <td>${formatTimestamp(row.ts)}</td>
-            <td><strong>${vStr}</strong></td>
-            <td>${mainsBadge}</td>
-            <td>${gasStr}</td>
-            <td>${doorStr}</td>
-            <td>${pirStr}</td>
-            <td>${flameStr}</td>
-            <td>${statusBadge}</td>
+          <tr class="hover:bg-slate-50/90 transition-colors ${alertActive ? 'bg-red-50/20' : ''}">
+            <td class="py-3 px-4 font-mono text-xs text-slate-600 whitespace-nowrap">${dateTimeStr}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="font-mono font-semibold text-slate-800">${row.acVoltage.toFixed(1)}V</span>
+              <span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${row.acOn ? 'bg-emerald-50 text-emerald-700' : 'bg-red-100 text-red-700'}">
+                ${row.acOn ? 'ON' : 'OFF'}
+              </span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="font-mono font-semibold ${row.gasPercent >= 40 ? 'text-amber-700' : 'text-slate-800'}">${row.gasPercent}%</span>
+              <span class="text-xs text-slate-400 ml-1">(${row.gasPpm} ppm)</span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${row.isDoorUnlocked ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">
+                ${row.isDoorUnlocked ? 'Unlocked' : 'Locked'}
+              </span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${row.isPersonDetected ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}">
+                ${row.isPersonDetected ? 'Detected' : 'Clear'}
+              </span>
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${row.isFlameDetected ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}">
+                ${row.isFlameDetected ? 'Flame!' : 'No Flame'}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              ${alertActive
+                ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700 border border-red-200">ALERT</span>'
+                : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">NORMAL</span>'}
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+              <button onclick="deleteSingleLog('${safeKey}')" title="Delete this record"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
           </tr>
         `;
-      }).join("");
+      }).join('');
+
+      lucide.createIcons();
     }
 
-    function exportLogsCsv() {
-      const rowsToExport = logFilter === "alerts"
-        ? loadedLogs.filter((r) => r.isAlert)
-        : loadedLogs;
+    function changePage(delta) {
+      currentPage += delta;
+      renderLogsTable();
+    }
 
-      if (!rowsToExport.length) {
-        showToast("No logs available to export");
+    function hasAnyAlert(d) {
+      return !d.acOn || d.acVoltage < 195 || d.acVoltage > 250 || d.gasPercent >= 40 || d.isDoorUnlocked || d.isPersonDetected || d.isFlameDetected;
+    }
+
+    function setTimeRangeFilter(range) {
+      currentTimeRange = range;
+      currentPage = 1;
+
+      const ranges = ['all', '24h', '2d', '7d', '30d'];
+      ranges.forEach(r => {
+        const btn = document.getElementById(`time-${r}-btn`);
+        if (!btn) return;
+        if (r === range) {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition cursor-pointer';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition cursor-pointer';
+        }
+      });
+
+      renderLogsTable();
+    }
+
+    function setLogFilter(filter) {
+      currentLogFilter = filter;
+      currentPage = 1;
+      const allBtn = document.getElementById('filter-all-btn');
+      const alertsBtn = document.getElementById('filter-alerts-btn');
+
+      if (filter === 'all') {
+        allBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+        alertsBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      } else {
+        alertsBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-2xs transition cursor-pointer';
+        allBtn.className = 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      }
+      renderLogsTable();
+    }
+
+    function increaseFetchLimit() {
+      currentFetchLimit += 500;
+      showToast(`Loading up to ${currentFetchLimit.toLocaleString()} records from Firebase...`, 'info');
+      subscribeToFirebaseLogs();
+    }
+
+    // ==========================================
+    // 4B. DELETE LOGS (SINGLE & BULK)
+    // ==========================================
+    async function deleteSingleLog(firebaseKey) {
+      if (!firebaseKey || !firebaseAppInstance) return;
+      try {
+        const db = firebaseAppInstance.database();
+        await db.ref(`/${config.siteId}/logs/${firebaseKey}`).remove();
+        showToast('Log record deleted from Firebase.', 'success');
+      } catch (err) {
+        console.error('Delete error:', err);
+        showToast('Failed to delete log. Check Firebase write rules.', 'warning');
+      }
+    }
+
+    function openDeleteModal() {
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+
+      const count30d = allLogsCache.filter(item => item.ts < now - 30 * dayMs).length;
+      const count7d = allLogsCache.filter(item => item.ts < now - 7 * dayMs).length;
+      const count2d = allLogsCache.filter(item => item.ts < now - 2 * dayMs).length;
+      const countAll = allLogsCache.length;
+
+      document.getElementById('count-del-30d').textContent = `${count30d.toLocaleString()} logs`;
+      document.getElementById('count-del-7d').textContent = `${count7d.toLocaleString()} logs`;
+      document.getElementById('count-del-2d').textContent = `${count2d.toLocaleString()} logs`;
+      document.getElementById('count-del-all').textContent = `${countAll.toLocaleString()} logs`;
+
+      const modal = document.getElementById('delete-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeDeleteModal() {
+      const modal = document.getElementById('delete-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function executeBulkDelete() {
+      if (!firebaseAppInstance) return;
+
+      const selectedRadio = document.querySelector('input[name="delete-scope"]:checked');
+      const scope = selectedRadio ? selectedRadio.value : '30d';
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+
+      let targets = [];
+      if (scope === 'all') {
+        targets = allLogsCache;
+      } else {
+        const days = scope === '30d' ? 30 : scope === '7d' ? 7 : 2;
+        const cutoff = now - days * dayMs;
+        targets = allLogsCache.filter(item => item.ts < cutoff);
+      }
+
+      if (!targets.length) {
+        showToast('No matching old records found to delete.', 'info');
+        closeDeleteModal();
         return;
       }
 
-      const headers = [
-        "Timestamp",
-        "Epoch_Ms",
-        "Site",
-        "AC_Voltage_V",
-        "Mains_Status",
-        "Gas_Percent",
-        "Gas_PPM",
-        "Door_Status",
-        "PIR_Status",
-        "Flame_Status",
-        "Alert_State"
-      ];
-
-      const csvLines = [headers.join(",")];
-
-      for (const r of rowsToExport) {
-        const line = [
-          `"${formatTimestamp(r.ts).replace(/"/g, '""')}"`,
-          r.ts || "",
-          `"${String(r.site || "").replace(/"/g, '""')}"`,
-          r.acVoltage !== null ? r.acVoltage.toFixed(1) : "",
-          r.acOn ? "ON" : "OFF",
-          r.gasPct !== null ? r.gasPct : "",
-          r.gasPpm !== null ? Math.round(r.gasPpm) : "",
-          r.doorOpen ? "OPEN" : "CLOSED",
-          r.pirDetected ? "DETECTED" : "CLEAR",
-          r.flameDetected ? "DETECTED" : "NORMAL",
-          r.isAlert ? "ALERT" : "NORMAL"
-        ];
-        csvLines.push(line.join(","));
-      }
-
-      const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `${config.siteId}-logs-${stamp}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast(`Exported ${rowsToExport.length} rows to CSV`);
-    }
-
-    async function clearOldLogs(days) {
-      const ok = confirm(
-        `Delete all logs older than ${days} days from /${config.siteId}/logs?\n\nThis action permanently removes old records from Firebase.`
-      );
-      if (!ok) return;
-
-      const cutoffMs = Date.now() - days * 24 * 60 * 60 * 1000;
-      showToast(`Scanning logs older than ${days} days...`);
+      const btn = document.getElementById('confirm-delete-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Deleting...</span>';
 
       try {
-        const res = await fetch(`${config.dbUrl}/${config.siteId}/logs.json`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const allLogs = await res.json();
-
-        if (!allLogs || typeof allLogs !== "object") {
-          showToast("No logs found to delete");
-          return;
-        }
-
-        const keysToDelete = [];
-        for (const [key, entry] of Object.entries(allLogs)) {
-          const ts = entry && typeof entry.ts === "number" ? entry.ts : null;
-          if (ts !== null && ts < cutoffMs) {
-            keysToDelete.push(key);
+        const db = firebaseAppInstance.database();
+        const updates = {};
+        targets.forEach(item => {
+          if (item.firebaseKey) {
+            updates[item.firebaseKey] = null;
           }
-        }
+        });
 
-        if (!keysToDelete.length) {
-          showToast(`No logs older than ${days} days found`);
-          return;
-        }
-
-        let deletedCount = 0;
-        for (const key of keysToDelete) {
-          const delRes = await fetch(`${config.dbUrl}/${config.siteId}/logs/${key}.json`, {
-            method: "DELETE"
-          });
-          if (delRes.ok) deletedCount++;
-        }
-
-        showToast(`Deleted ${deletedCount} old log entries (> ${days} days)`);
-        await fetchLogsForCurrentRange(false);
+        await db.ref(`/${config.siteId}/logs`).update(updates);
+        showToast(`Deleted ${targets.length.toLocaleString()} old log records.`, 'success');
+        closeDeleteModal();
       } catch (err) {
-        showToast(`Cleanup failed: ${err.message}`);
+        console.error('Bulk delete error:', err);
+        showToast('Failed to delete logs. Verify Firebase write permissions.', 'warning');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Delete Selected</span>';
+        lucide.createIcons();
       }
     }
 
-    function openSettings() {
-      document.getElementById("inputDbUrl").value = config.dbUrl;
-      document.getElementById("inputSiteId").value = config.siteId;
-      document.getElementById("inputGasScale").value = config.gasScalePpm;
-      document.getElementById("inputSiteName").value = config.siteName;
-      document.getElementById("settingsModal").classList.add("open");
-    }
-
-    function closeSettings() {
-      document.getElementById("settingsModal").classList.remove("open");
-    }
-
-    function resetDefaults() {
-      document.getElementById("inputDbUrl").value = DEFAULTS.dbUrl;
-      document.getElementById("inputSiteId").value = DEFAULTS.siteId;
-      document.getElementById("inputGasScale").value = DEFAULTS.gasScalePpm;
-      document.getElementById("inputSiteName").value = DEFAULTS.siteName;
-    }
-
-    function saveSettings() {
-      const dbUrl = document.getElementById("inputDbUrl").value.trim().replace(/\/+$/, "");
-      const siteId = document.getElementById("inputSiteId").value.trim().replace(/^\/+|\/+$/g, "");
-      const gasScalePpm = Math.max(10, Number(document.getElementById("inputGasScale").value) || DEFAULTS.gasScalePpm);
-      const siteName = document.getElementById("inputSiteName").value.trim() || DEFAULTS.siteName;
-
-      if (!dbUrl || !siteId) {
-        showToast("Please enter both Firebase URL and Site Path ID");
+    function exportLogsCSV() {
+      const filtered = getFilteredLogs();
+      if (!filtered.length) {
+        showToast('No logs available for the selected range to export.', 'warning');
         return;
       }
 
-      config = { dbUrl, siteId, gasScalePpm, siteName };
-      saveConfigToStorage();
-      closeSettings();
-      renderOverview(null);
-      startPolling();
-      if (currentTab === "logs") {
-        fetchLogsForCurrentRange(false);
-      }
-      showToast("Settings saved & reconnected");
+      const headers = ['Timestamp', 'Site', 'AC_Voltage_V', 'Main_Power', 'Gas_Percent', 'Gas_PPM', 'Door_Status', 'PIR_Motion', 'Flame_Status', 'Overall_Status'];
+      const rows = filtered.map(r => [
+        new Date(r.ts).toISOString(),
+        `"${r.site}"`,
+        r.acVoltage.toFixed(1),
+        r.acOn ? 'ON' : 'OFF',
+        `${r.gasPercent}%`,
+        r.gasPpm,
+        r.isDoorUnlocked ? 'UNLOCKED' : 'LOCKED',
+        r.isPersonDetected ? 'PERSON_DETECTED' : 'NO_PERSON',
+        r.isFlameDetected ? 'FLAME_DETECTED' : 'NO_FLAME',
+        hasAnyAlert(r) ? 'ALERT' : 'NORMAL'
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `${config.siteId}_telemetry_${currentTimeRange}_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`Exported ${filtered.length.toLocaleString()} records to CSV.`, 'success');
     }
 
-    function startPolling() {
-      clearInterval(pollTimer);
-      fetchLatest();
-      pollTimer = setInterval(() => {
-        fetchLatest();
-        if (currentTab === "logs" && !isFetchingLogs) {
-          fetchLogsForCurrentRange(false);
+    // ==========================================
+    // 5. FIREBASE REALTIME CONNECTION
+    // ==========================================
+    function subscribeToFirebaseLogs() {
+      if (!firebaseAppInstance) return;
+      const db = firebaseAppInstance.database();
+
+      if (logsRef) logsRef.off();
+      document.getElementById('logs-count-badge').textContent = 'Fetching...';
+      document.getElementById('time-all-btn').textContent = `All Loaded (${currentFetchLimit.toLocaleString()})`;
+
+      logsRef = db.ref(`/${config.siteId}/logs`).limitToLast(currentFetchLimit);
+      logsRef.on('value', (snapshot) => {
+        const val = snapshot.val();
+        if (val && typeof val === 'object') {
+          const list = Object.entries(val)
+            .map(([key, item]) => normalizePacket(item, key))
+            .filter(Boolean)
+            .sort((a, b) => b.ts - a.ts);
+          allLogsCache = list;
+          renderLogsTable();
+        } else {
+          allLogsCache = [];
+          renderLogsTable();
         }
-      }, 5000);
+      }, (error) => {
+        console.warn('Firebase logs read error:', error);
+        showToast('Failed to load historical logs from Firebase.', 'warning');
+      });
     }
 
-    // Initialize
-    renderOverview(null);
-    startPolling();
+    function connectFirebase() {
+      updateHeaderLabels();
+      currentFetchLimit = INITIAL_FETCH_LIMIT;
+
+      try {
+        if (firebaseAppInstance) {
+          if (latestRef) latestRef.off();
+          if (logsRef) logsRef.off();
+          firebaseAppInstance.delete().catch(() => {});
+        }
+
+        firebaseAppInstance = firebase.initializeApp({
+          databaseURL: config.dbUrl
+        }, 'towerApp_' + Date.now());
+
+        const db = firebaseAppInstance.database();
+        latestRef = db.ref(`/${config.siteId}/latest`);
+
+        setConnectionStatus('connecting', 'Connecting Firebase...');
+
+        // Listen to /tower001/latest
+        latestRef.on('value', (snapshot) => {
+          const val = snapshot.val();
+          if (val) {
+            setConnectionStatus('live', 'Live Firebase');
+            const normalized = normalizePacket(val);
+            renderDashboard(normalized);
+          } else {
+            setConnectionStatus('live', 'Connected (Awaiting Data)');
+          }
+        }, (error) => {
+          console.warn('Firebase read error:', error);
+          setConnectionStatus('error', 'Firebase Offline');
+          showToast('Unable to read from Firebase. Check URL or database rules.', 'warning');
+        });
+
+        // Fetch latest 2,000 logs on launch
+        subscribeToFirebaseLogs();
+
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        setConnectionStatus('error', 'Connection Error');
+        showToast('Invalid Firebase configuration.', 'warning');
+      }
+    }
+
+    function setConnectionStatus(state, label) {
+      const badge = document.getElementById('connection-badge');
+      const dot = document.getElementById('connection-dot');
+      const text = document.getElementById('connection-text');
+
+      text.textContent = label;
+      if (state === 'live') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+      } else if (state === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200';
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+      }
+    }
+
+    // ==========================================
+    // 6. SETTINGS MODAL & UTILITIES
+    // ==========================================
+    function selectQuickTower(siteId, siteName) {
+      document.getElementById('input-site-id').value = siteId;
+      document.getElementById('input-site-name').value = siteName;
+    }
+
+    function openSettingsModal() {
+      document.getElementById('input-db-url').value = config.dbUrl;
+      document.getElementById('input-site-id').value = config.siteId;
+      document.getElementById('input-site-name').value = config.siteName;
+      document.getElementById('input-max-ppm').value = config.maxGasPpm;
+
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      config.dbUrl = document.getElementById('input-db-url').value.trim().replace(/\/$/, '');
+      config.siteId = document.getElementById('input-site-id').value.trim().replace(/^\/|\/$/g, '');
+      config.siteName = document.getElementById('input-site-name').value.trim() || 'TOWER SITE 001';
+      config.maxGasPpm = Math.max(100, Number(document.getElementById('input-max-ppm').value) || 1000);
+
+      localStorage.setItem('tower_dashboard_config', JSON.stringify(config));
+      closeSettingsModal();
+      updateHeaderLabels();
+      showToast('Settings saved. Reconnecting...', 'success');
+      connectFirebase();
+    }
+
+    function resetDefaultSettings() {
+      config = { ...DEFAULT_CONFIG };
+      localStorage.removeItem('tower_dashboard_config');
+      document.getElementById('input-db-url').value = config.dbUrl;
+      document.getElementById('input-site-id').value = config.siteId;
+      document.getElementById('input-site-name').value = config.siteName;
+      document.getElementById('input-max-ppm').value = config.maxGasPpm;
+      showToast('Reset to default values.', 'info');
+    }
+
+    function updateHeaderLabels() {
+      document.getElementById('header-site-title').textContent = config.siteName;
+      document.getElementById('logs-path-display').textContent = `/${config.siteId}/logs`;
+      document.getElementById('gas-scale-label').textContent = `${config.maxGasPpm} ppm`;
+    }
+
+    function formatDateTime(ts) {
+      const d = new Date(ts);
+      const datePart = d.toLocaleDateString([], { month: 'short', day: '2-digit' });
+      const timePart = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      return `${datePart}, ${timePart}`;
+    }
+
+    function updateTimestampDisplay() {
+      if (!lastUpdateTimestamp) return;
+      const diffSec = Math.max(0, Math.floor((Date.now() - lastUpdateTimestamp) / 1000));
+      let rel = 'Just now';
+      if (diffSec >= 60) {
+        const mins = Math.floor(diffSec / 60);
+        rel = `${mins}m ${diffSec % 60}s ago`;
+      } else if (diffSec > 2) {
+        rel = `${diffSec}s ago`;
+      }
+
+      document.getElementById('last-updated-rel').textContent = rel;
+      document.getElementById('last-updated-exact').textContent = `(${formatDateTime(lastUpdateTimestamp)})`;
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-slate-700',
+        warning: 'bg-amber-600 text-white border-amber-500',
+        info: 'bg-slate-800 text-white border-slate-700'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-lg transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // ==========================================
+    // 7. INITIALIZATION
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      updateHeaderLabels();
+      setInterval(updateTimestampDisplay, 1000);
+      connectFirebase();
+    });
   </script>
 </body>
 </html>
