@@ -720,6 +720,9 @@
       // 5. Flame Sensor -> FLAME DETECTED vs NO FLAME
       const flameRaw = String(raw.flame ?? 'NORMAL').toUpperCase();
       const isFlameDetected = (flameRaw === 'DETECTED' || flameRaw === 'FIRE' || flameRaw === '1' || flameRaw === 'HIGH' || flameRaw === 'TRUE');
+      // Level: LOW / MEDIUM / HIGH (empty for old records without flame_level)
+      const levelRaw = String(raw.flame_level ?? '').toUpperCase();
+      const flameLevel = isFlameDetected && ['LOW', 'MEDIUM', 'HIGH'].includes(levelRaw) ? levelRaw : '';
 
       // Timestamp (supports milliseconds or seconds)
       let ts = Date.now();
@@ -737,6 +740,7 @@
         isDoorUnlocked,
         isPersonDetected,
         isFlameDetected,
+        flameLevel,
         ts
       };
     }
@@ -744,6 +748,12 @@
     // ==========================================
     // 3. UI RENDERING FUNCTIONS
     // ==========================================
+    const FLAME_STYLES = {
+      LOW:    { card: 'bg-yellow-50/60 border-yellow-400', icon: 'bg-yellow-100 text-yellow-700', text: 'text-yellow-700', badge: 'bg-yellow-400 text-yellow-950', row: 'bg-yellow-100 text-yellow-800', badgeText: 'WARNING' },
+      MEDIUM: { card: 'bg-orange-50/60 border-orange-400', icon: 'bg-orange-100 text-orange-600', text: 'text-orange-700', badge: 'bg-orange-500 text-white', row: 'bg-orange-100 text-orange-800', badgeText: 'DANGER' },
+      HIGH:   { card: 'bg-red-50/60 border-red-400', icon: 'bg-red-100 text-red-600', text: 'text-red-700', badge: 'bg-red-600 text-white', row: 'bg-red-100 text-red-700', badgeText: 'CRITICAL FIRE' }
+    };
+
     function renderDashboard(data) {
       if (!data) return;
 
@@ -892,13 +902,15 @@
       const flameBadge = document.getElementById('flame-badge');
 
       if (data.isFlameDetected) {
-        activeAlerts.push('FLAME DETECTED');
-        flameCard.className = 'bg-red-50/60 rounded-2xl border-2 border-red-400 p-5 shadow-xs transition-all duration-300';
-        flameIconBox.className = 'w-11 h-11 rounded-xl bg-red-100 text-red-600 flex items-center justify-center animate-soft-pulse';
-        flameText.className = 'text-lg font-extrabold tracking-tight text-red-700';
-        flameText.textContent = 'FLAME DETECTED';
-        flameBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-red-600 text-white';
-        flameBadge.textContent = 'CRITICAL FIRE';
+        const style = FLAME_STYLES[data.flameLevel] || FLAME_STYLES.HIGH;
+        const label = data.flameLevel ? `FLAME: ${data.flameLevel}` : 'FLAME DETECTED';
+        activeAlerts.push(label);
+        flameCard.className = `${style.card} rounded-2xl border-2 p-5 shadow-xs transition-all duration-300`;
+        flameIconBox.className = `w-11 h-11 rounded-xl ${style.icon} flex items-center justify-center animate-soft-pulse`;
+        flameText.className = `text-lg font-extrabold tracking-tight ${style.text}`;
+        flameText.textContent = label;
+        flameBadge.className = `px-2.5 py-1 rounded-lg text-xs font-bold ${style.badge}`;
+        flameBadge.textContent = style.badgeText;
       } else {
         flameCard.className = 'bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all duration-300';
         flameIconBox.className = 'w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center';
@@ -1044,8 +1056,8 @@
               </span>
             </td>
             <td class="py-3 px-4 whitespace-nowrap">
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${row.isFlameDetected ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}">
-                ${row.isFlameDetected ? 'Flame!' : 'No Flame'}
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold ${row.isFlameDetected ? (FLAME_STYLES[row.flameLevel] || FLAME_STYLES.HIGH).row : 'bg-slate-100 text-slate-700'}">
+                ${row.isFlameDetected ? (row.flameLevel || 'Flame!') : 'No Flame'}
               </span>
             </td>
             <td class="py-3 px-4 text-right whitespace-nowrap">
@@ -1212,7 +1224,7 @@
         return;
       }
 
-      const headers = ['Timestamp', 'Site', 'AC_Voltage_V', 'Main_Power', 'Gas_Percent', 'Gas_PPM', 'Door_Status', 'PIR_Motion', 'Flame_Status', 'Overall_Status'];
+      const headers = ['Timestamp', 'Site', 'AC_Voltage_V', 'Main_Power', 'Gas_Percent', 'Gas_PPM', 'Door_Status', 'PIR_Motion', 'Flame_Status', 'Flame_Level', 'Overall_Status'];
       const rows = filtered.map(r => [
         new Date(r.ts).toISOString(),
         `"${r.site}"`,
@@ -1223,6 +1235,7 @@
         r.isDoorUnlocked ? 'UNLOCKED' : 'LOCKED',
         r.isPersonDetected ? 'PERSON_DETECTED' : 'NO_PERSON',
         r.isFlameDetected ? 'FLAME_DETECTED' : 'NO_FLAME',
+        r.flameLevel || (r.isFlameDetected ? 'UNKNOWN' : 'NORMAL'),
         hasAnyAlert(r) ? 'ALERT' : 'NORMAL'
       ]);
 
